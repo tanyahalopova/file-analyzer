@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Анализатор файлов</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Сервис анализа файлов</h1>
+
+        <!-- Секция скачивания -->
+        <div class="section">
+            <h2>Скачивание данных</h2>
+            <button id="downloadBtn" class="btn" onclick="startDownload()">
+                Скачать данные
+            </button>
+            <div id="downloadStatus" class="status"></div>
+        </div>
+
+        <!-- Секция файлов -->
+        <div class="section">
+            <h2>Скачанные файлы</h2>
+            <div class="controls">
+                <button id="selectAllBtn" class="btn btn-sm" onclick="selectAllFiles()">Выбрать все</button>
+                <button id="deselectAllBtn" class="btn btn-sm" onclick="deselectAllFiles()">Снять выбор</button>
+                <button id="selectPageBtn" class="btn btn-sm" onclick="selectPageFiles()">Выбрать страницу</button>
+                <button id="calculateBtn" class="btn btn-success" onclick="calculateStats()">
+                    Произвести расчёты
+                </button>
+            </div>
+
+            <div id="filesList" class="files-list"></div>
+
+            <div class="pagination" id="pagination"></div>
+        </div>
+
+        <!-- Результаты расчетов -->
+        <div class="section" id="resultsSection" style="display: none;">
+            <h2>Результаты расчётов</h2>
+
+            <div class="stats-container">
+                <div class="stats-block">
+                    <h3>Общая статистика</h3>
+                    <div id="totalStats"></div>
+                </div>
+
+                <div class="stats-block">
+                    <h3>Статистика по файлам</h3>
+                    <div id="fileStats"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        const perPage = 20;
+
+        // Загрузка списка файлов
+        async function loadFiles(page = 1) {
+            currentPage = page;
+            const response = await fetch(`/api/files?page=${page}&per_page=${perPage}`);
+            const data = await response.json();
+
+            displayFiles(data.files);
+            displayPagination(data);
+        }
+
+        // Отображение файлов
+        function displayFiles(files) {
+            const container = document.getElementById('filesList');
+            container.innerHTML = files.map(file => `
+                <div class="file-item">
+                    <input type="checkbox" class="file-checkbox" value="${file.name}">
+                    <span class="file-name">${file.name}</span>
+                    <span class="file-time">${file.downloaded_at}</span>
+                    <span class="file-size">${(file.size / 1024).toFixed(2)} KB</span>
+                </div>
+            `).join('');
+        }
+
+        // Пагинация
+        function displayPagination(data) {
+            const container = document.getElementById('pagination');
+            let html = '';
+
+            for (let i = 1; i <= data.total_pages; i++) {
+                html += `<button class="btn btn-sm ${i === currentPage ? 'active' : ''}"
+                         onclick="loadFiles(${i})">${i}</button>`;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // Выбор файлов
+        function selectAllFiles() {
+            document.querySelectorAll('.file-checkbox').forEach(cb => cb.checked = true);
+        }
+
+        function deselectAllFiles() {
+            document.querySelectorAll('.file-checkbox').forEach(cb => cb.checked = false);
+        }
+
+        function selectPageFiles() {
+            document.querySelectorAll('.file-checkbox').forEach(cb => cb.checked = true);
+        }
+
+        // Запуск скачивания
+        async function startDownload() {
+            const btn = document.getElementById('downloadBtn');
+            const status = document.getElementById('downloadStatus');
+
+            btn.disabled = true;
+            status.innerHTML = '<div class="loading">Идёт скачивание...</div>';
+
+            try {
+                const response = await fetch('/api/start-download', { method: 'POST' });
+                const data = await response.json();
+
+                if (data.success) {
+                    status.innerHTML = `
+                        <div class="success">
+                            <p>${data.message}</p>
+                            <p>Время старта (НСК): ${data.start_time}</p>
+                            <p>Время завершения (НСК): ${data.end_time}</p>
+                            <p>Получено файлов: ${data.total_names_received}</p>
+                        </div>
+                    `;
+                    loadFiles(1);
+                } else {
+                    status.innerHTML = `<div class="error">Ошибка: ${data.error}</div>`;
+                }
+            } catch (error) {
+                status.innerHTML = `<div class="error">Ошибка: ${error.message}</div>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // Расчёты
+        async function calculateStats() {
+            const selectedFiles = Array.from(document.querySelectorAll('.file-checkbox:checked'))
+                .map(cb => cb.value);
+
+            if (selectedFiles.length === 0) {
+                alert('Выберите файлы для расчёта');
+                return;
+            }
+
+            const response = await fetch('/api/calculate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ file_names: selectedFiles })
+            });
+
+            const data = await response.json();
+            displayResults(data);
+        }
+
+        // Отображение результатов// Запуск скачивания
+async function startDownload() {
+    const btn = document.getElementById('downloadBtn');
+    const status = document.getElementById('downloadStatus');
+
+    btn.disabled = true;
+    status.innerHTML = '<div class="loading"> Идёт скачивание...</div>';
+
+    try {
+        const response = await fetch('/api/start-download', { method: 'POST' });
+        const data = await response.json();
+
+        if (data.success) {
+            let html = `
+                <div class="success">
+                    <p>${data.message}</p>
+                    <p>Время старта (НСК): ${data.start_time}</p>
+                    <p>Время завершения (НСК): ${data.end_time}</p>
+                    <p>Получено названий: ${data.total_names_received}</p>
+            `;
+
+            if (data.errors && data.errors.length > 0) {
+                html += '<div class="warnings"><p>⚠️ Предупреждения:</p><ul>';
+                data.errors.forEach(error => {
+                    html += `<li>${error}</li>`;
+                });
+                html += '</ul></div>';
+            }
+
+            html += '</div>';
+            status.innerHTML = html;
+            loadFiles(1);
+        } else if (data.partial_success) {
+            status.innerHTML = `
+                <div class="warning">
+                    <p> ${data.message}</p>
+                    <p>Время старта (НСК): ${data.start_time}</p>
+                    <p>Время остановки (НСК): ${data.end_time}</p>
+                    <p>Успешно скачано: ${data.downloaded_count} файлов</p>
+                    <p class="error-detail">Причина: ${data.error}</p>
+                    <p>Уже скачанные файлы сохранены и доступны для анализа.</p>
+                </div>
+            `;
+            loadFiles(1);
+        } else {
+            status.innerHTML = `
+                <div class="error">
+                    <p> ${data.message || 'Ошибка при скачивании'}</p>
+                    <p class="error-detail">${data.error}</p>
+                </div>
+            `;
+        }
+    } catch (error) {
+        status.innerHTML = `<div class="error"> Ошибка соединения: ${error.message}</div>`;
+    } finally {
+        btn.disabled = false;
+    }
+}
+    </script>
+</body>
+</html>
